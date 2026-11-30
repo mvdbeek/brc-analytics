@@ -63,6 +63,7 @@ from app.models.assets import (
     recipe_hash,
     run_hash,
 )
+from app.models.galaxy import TERMINAL_JOB_STATES
 from app.services.asset_galaxy import AnonymousAccessError, GalaxyClient, PublishError
 from app.services.asset_registry import (
     ASSETS_DIR,
@@ -87,18 +88,6 @@ T = TypeVar("T")
 
 # Dataset states that will never become ok.
 FAILED_DATASET_STATES = {"error", "failed_metadata", "discarded", "deleted", "paused"}
-# Job states that won't change on their own. A paused job is waiting on an
-# upstream job that failed, so it never runs.
-TERMINAL_JOB_STATES = {
-    "ok",
-    "error",
-    "failed",
-    "deleted",
-    "deleted_new",
-    "paused",
-    "skipped",
-    "stopped",
-}
 JOBS_PAGE = 500
 # What every BAI index starts with.
 BAI_MAGIC = b"BAI\x01"
