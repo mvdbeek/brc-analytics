@@ -194,9 +194,6 @@ class RunResult:
     bundle_id: str
     history_id: str
     invocation_id: str
-    # The stored workflow invoked; manifests record the invocation's
-    # workflow version id instead.
-    stored_workflow_id: str
     inputs: Dict[str, RecipeInput]
 
 
@@ -706,7 +703,6 @@ class AssetPublisher:
             bundle_id=bundle,
             history_id=history_id,
             invocation_id=invocation["id"],
-            stored_workflow_id=workflow_id,
             inputs=digests,
         )
 
@@ -1140,7 +1136,6 @@ class AssetPublisher:
             self._check_anonymous(file.url, file.size)
             logger.info("Checked %s", file.filename)
 
-        check_bundle(manifest, producer)
         try:
             write_manifest(manifest, path)
         except FileExistsError:
