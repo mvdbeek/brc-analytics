@@ -46,6 +46,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from app.models.assets import (
     ASSEMBLY_FASTA_SOURCE,
+    RO_CRATE_DATATYPE,
     RO_CRATE_FILENAME,
     RO_CRATE_ROLE,
     BundleFile,
@@ -83,8 +84,6 @@ from app.services.catalog_data import assembly_fasta_url
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
-
-RO_CRATE_DATATYPE = "zip"
 
 # Dataset states that will never become ok.
 FAILED_DATASET_STATES = {"error", "failed_metadata", "discarded", "deleted", "paused"}

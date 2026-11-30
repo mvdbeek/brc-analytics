@@ -14,6 +14,9 @@ import yaml
 from pydantic import ValidationError
 
 from app.models.assets import (
+    RO_CRATE_DATATYPE,
+    RO_CRATE_FILENAME,
+    RO_CRATE_ROLE,
     BundleManifest,
     Producer,
     bundle_id,
@@ -203,7 +206,8 @@ def check_bundle(manifest: BundleManifest, producer: Producer) -> None:
 
     The manifest model checks the manifest is consistent with itself; this
     checks it against the producer: the same inputs, and for every output
-    the same role, filename, datatype and index.
+    the same role, filename, datatype and index. Its RO-Crate is published
+    under the reserved role and filename every bundle's crate has.
     """
     where = f"bundle {manifest.bundle_id}"
     if (manifest.producer.id, manifest.producer.version) != (
@@ -238,3 +242,13 @@ def check_bundle(manifest: BundleManifest, producer: Producer) -> None:
                 f"{where}: {output.role}'s index is {index}, "
                 f"but the producer's is {expected_index}"
             )
+    crate = manifest.ro_crate
+    expected_crate = (RO_CRATE_ROLE, RO_CRATE_FILENAME, RO_CRATE_DATATYPE)
+    if (crate.role, crate.filename, crate.datatype) != expected_crate:
+        raise RegistryError(
+            f"{where}: its RO-Crate is {crate.role} {crate.filename} "
+            f"({crate.datatype}), but every bundle publishes it as "
+            f"{RO_CRATE_ROLE} {RO_CRATE_FILENAME} ({RO_CRATE_DATATYPE})"
+        )
+    if crate.index is not None:
+        raise RegistryError(f"{where}: its RO-Crate has an index")

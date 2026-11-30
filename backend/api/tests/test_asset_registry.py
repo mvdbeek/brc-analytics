@@ -287,6 +287,23 @@ def test_check_bundle(producer):
             ),
             "coverage's index is coverage.bw.idx",
         ),
+        (lambda e: e["ro_crate"].update(role="provenance"), "its RO-Crate is"),
+        (
+            lambda e: e["ro_crate"].update(filename="provenance.tar"),
+            "its RO-Crate is",
+        ),
+        (lambda e: e["ro_crate"].update(datatype="bam"), "its RO-Crate is"),
+        (
+            lambda e: e["ro_crate"].update(
+                index={
+                    "filename": "ro-crate.zip.idx",
+                    "url": "https://usegalaxy.org/x",
+                    "size": 1,
+                    "sha256": "0" * 64,
+                }
+            ),
+            "its RO-Crate has an index",
+        ),
     ],
 )
 def test_check_bundle_rejects_mismatch(producer, change, message):
