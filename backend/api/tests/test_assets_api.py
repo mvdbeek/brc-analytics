@@ -5,7 +5,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app import main
 from app.api.v1 import assets
+from app.core import dependencies
+from app.core.config import get_settings
 from app.core.dependencies import get_asset_catalog
 from app.services.asset_catalog import AssetCatalog
 from tests.test_asset_catalog import OTHER_ACCESSION, make_manifest
@@ -224,10 +227,6 @@ def test_resolver_routes_are_in_the_schema_once(client):
 @pytest.fixture
 def real_app(tmp_path, monkeypatch):
     """The app as main builds it, on an empty site catalog."""
-    from app import main
-    from app.core import dependencies
-    from app.core.config import get_settings
-
     for name in ("assemblies.json", "organisms.json", "workflows.json"):
         (tmp_path / name).write_text("[]")
     monkeypatch.setenv("CATALOG_PATH", str(tmp_path))
@@ -255,8 +254,6 @@ def test_app_resolves_through_its_catalog(real_app, versions):
 
 
 def test_asset_catalog_is_a_singleton_until_reset():
-    from app.core import dependencies
-
     dependencies.reset_all_services()
     catalog = dependencies.get_asset_catalog()
     assert dependencies.get_asset_catalog() is catalog
