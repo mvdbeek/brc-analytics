@@ -711,13 +711,16 @@ class AssetPublisher:
     # wait
 
     def _invocation_jobs(self, invocation_id: str) -> List[Dict[str, Any]]:
-        # Galaxy returns at most `limit` jobs per call.
+        # Galaxy returns at most `limit` jobs per call. Ordered by creation
+        # time, which never changes: Galaxy's default, update_time, can move
+        # a job updated between two pages onto one already read.
         jobs: List[Dict[str, Any]] = []
         while True:
             page = self.client.get(
                 "/api/jobs",
                 params={
                     "invocation_id": invocation_id,
+                    "order_by": "create_time",
                     "limit": JOBS_PAGE,
                     "offset": len(jobs),
                 },

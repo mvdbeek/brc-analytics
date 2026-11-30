@@ -136,6 +136,10 @@ class FakeGalaxy:
         self.job_tools = list(PILOT_TOOLS)
         # How many /api/jobs polls see every job still running.
         self.jobs_running_for = 0
+        # Whether the newest job is updated after the first page of a
+        # listing is read, which moves it to the front of Galaxy's default
+        # order (update_time, newest first).
+        self.job_updated_while_paging = False
         self.job_polls = 0
         self.output_extensions = {}
         self.missing_outputs = set()
@@ -428,6 +432,11 @@ class FakeGalaxy:
                 jobs = [{**job, "state": "running"} for job in jobs]
             offset = int(request.url.params["offset"])
             limit = int(request.url.params["limit"])
+            if request.url.params.get("order_by") == "create_time":
+                # Newest created first; creation times never change.
+                jobs = jobs[::-1]
+            elif self.job_updated_while_paging and offset > 0:
+                jobs = [jobs[-1], *jobs[:-1]]
             # A pager stuck on one page would otherwise poll forever.
             assert self.job_polls < 100, "too many /api/jobs requests"
             return httpx.Response(200, json=jobs[offset : offset + limit])
@@ -985,6 +994,22 @@ def test_wait_times_out(galaxy, producer, inputs, bundles_dir):
 def test_jobs_are_read_page_by_page(galaxy, producer, inputs, bundles_dir, monkeypatch):
     monkeypatch.setattr(asset_publisher, "JOBS_PAGE", 2)
     galaxy.job_states = ["ok", "ok", "error"]
+    publisher = make_publisher(galaxy, bundles_dir)
+    started = publisher.run(producer, ACCESSION, inputs)
+    errored = galaxy.jobs[started.invocation_id][2]["id"]
+    with pytest.raises(InvocationFailed, match=f"job {errored} is error"):
+        publisher.publish(producer, ACCESSION, started.invocation_id)
+    assert written(bundles_dir) == []
+
+
+def test_a_job_updated_mid_listing_is_still_read(
+    galaxy, producer, inputs, bundles_dir, monkeypatch
+):
+    """Galaxy lists jobs by update_time unless asked otherwise, so a job
+    updated between two pages could move to one already read."""
+    monkeypatch.setattr(asset_publisher, "JOBS_PAGE", 2)
+    galaxy.job_states = ["ok", "ok", "error"]
+    galaxy.job_updated_while_paging = True
     publisher = make_publisher(galaxy, bundles_dir)
     started = publisher.run(producer, ACCESSION, inputs)
     errored = galaxy.jobs[started.invocation_id][2]["id"]
