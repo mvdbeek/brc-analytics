@@ -885,21 +885,12 @@ class AssetPublisher:
 
     def _check_anonymous(self, url: str, size: int) -> None:
         """Anyone can HEAD the file, at its size, and fetch a byte range."""
-        head = self.client.anonymous_head(url)
-        if head.status_code != 200:
-            raise AnonymousAccessError(f"anonymous HEAD {url} -> {head.status_code}")
-        length = head.headers.get("content-length")
-        if (
-            length is None
-            or not (length.isascii() and length.isdigit())
-            or int(length) != size
-        ):
-            raise AnonymousAccessError(
-                f"anonymous HEAD {url} gives Content-Length {length!r}, not {size}"
-            )
+        problem = self.client.anonymous.size_problem(url, size)
+        if problem is not None:
+            raise AnonymousAccessError(problem)
         if size == 0:
             return
-        ranged = self.client.anonymous_first_byte(url)
+        ranged = self.client.anonymous.first_byte(url)
         if ranged.status_code != 206:
             raise AnonymousAccessError(
                 f"anonymous GET {url} with Range: bytes=0-0 -> {ranged.status_code}, "
