@@ -19,12 +19,14 @@ PREFIX = "/api/v1/assets"
 
 @pytest.fixture
 def versions():
+    """Two runs of v1 and two of v2, published out of version order, so
+    ranking by date alone would put v1-new first."""
     return {
         "v1-old": make_manifest(
             published_at="2026-01-01T00:00:00Z", reads_sha="1" * 64
         ),
         "v1-new": make_manifest(
-            published_at="2026-02-01T00:00:00Z", reads_sha="2" * 64
+            published_at="2026-12-01T00:00:00Z", reads_sha="2" * 64
         ),
         "v2-old": make_manifest(
             version=2, published_at="2026-03-01T00:00:00Z", reads_sha="3" * 64
