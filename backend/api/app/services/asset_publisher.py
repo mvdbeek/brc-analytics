@@ -100,6 +100,8 @@ TERMINAL_JOB_STATES = {
     "stopped",
 }
 JOBS_PAGE = 500
+# What every BAI index starts with.
+BAI_MAGIC = b"BAI\x01"
 FAILED_INVOCATION_STATES = {"failed", "cancelled", "cancelling"}
 SCHEDULED_INVOCATION_STATES = {"scheduled", "completed"}
 
@@ -946,9 +948,22 @@ class AssetPublisher:
         # Galaxy keeps no hash of metadata files, so this one is downloaded,
         # with the key, since the dataset may not be public yet.
         path = f"/api/datasets/{dataset_id}/metadata_file"
-        sha256, size = self.client.download(
-            path, params={"metadata_file": metadata_file}
-        )
+        with tempfile.TemporaryDirectory(prefix="brc-index-") as workdir:
+            local = Path(workdir) / filename
+            sha256, size = self.client.download(
+                path, local, params={"metadata_file": metadata_file}
+            )
+            with local.open("rb") as index:
+                magic = index.read(len(BAI_MAGIC))
+        # Galaxy indexes a BAM whose longest reference is over 2^29 - 1 bp
+        # as CSI, and stores that as its bam_index as well; viewers pick the
+        # parser by the .bai name and would fail on it.
+        if filename.endswith(".bai") and magic != BAI_MAGIC:
+            raise OutputMismatch(
+                f"dataset {dataset_id}'s {metadata_file} is published as "
+                f"{filename}, but {filename} isn't a BAI index (Galaxy makes a "
+                "CSI index for a reference longer than 2^29 - 1 bp)"
+            )
         url = f"{self.client.base_url}{path}?metadata_file={metadata_file}"
         return BundleIndexFile(filename=filename, url=url, size=size, sha256=sha256)
 

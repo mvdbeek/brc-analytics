@@ -140,6 +140,7 @@ class FakeGalaxy:
         self.output_extensions = {}
         self.missing_outputs = set()
         self.with_index = True
+        self.index_content = INDEX
         self.forbidden = set()
         self.ignore_range = False
         self.crate_ready_after = 1
@@ -187,7 +188,8 @@ class FakeGalaxy:
         content, extension = OUTPUT_CONTENT[label]
         if label in self.empty_outputs:
             content = b""
-        index = INDEX if label == "alignments" and self.with_index else None
+        with_index = label == "alignments" and self.with_index
+        index = self.index_content if with_index else None
         dataset_id = self.add_dataset(
             content, self.output_extensions.get(label, extension), history_id, index
         )
@@ -1018,6 +1020,17 @@ def test_missing_output_label(galaxy, producer, inputs, bundles_dir):
 def test_index_missing_from_meta_files(galaxy, producer, inputs, bundles_dir):
     galaxy.with_index = False
     with pytest.raises(OutputMismatch, match="no bam_index metadata file"):
+        run_and_publish(make_publisher(galaxy, bundles_dir), producer, inputs)
+    assert written(bundles_dir) == []
+    assert galaxy.made_public == []
+
+
+def test_a_csi_index_isnt_published_as_a_bai(galaxy, producer, inputs, bundles_dir):
+    """Galaxy indexes a BAM with a reference over 2^29 - 1 bp as CSI and
+    stores that as its bam_index too; under a .bai name, viewers would read
+    it as BAI and fail. A CSI file is BGZF, so it starts gzip's way."""
+    galaxy.index_content = b"\x1f\x8b\x08\x04 a csi index"
+    with pytest.raises(OutputMismatch, match="alignments.bam.bai isn't a BAI"):
         run_and_publish(make_publisher(galaxy, bundles_dir), producer, inputs)
     assert written(bundles_dir) == []
     assert galaxy.made_public == []
