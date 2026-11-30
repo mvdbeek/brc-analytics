@@ -1711,9 +1711,14 @@ def test_first_byte_probe_reads_raw_bytes():
     assert probe.content == raw[:PROBE_MAX_BYTES]
 
 
+# In a StallingServer's parts: read the next request on the connection.
+NEXT_REQUEST = None
+
+
 class StallingServer:
-    """A real socket server for one ranged GET: sends what it's given, in
-    timed parts, then holds the connection open without a word, as a
+    """A real socket server for one connection: reads a request, sends what
+    it's given, in timed parts (reading another request at each
+    NEXT_REQUEST), then holds the connection open without a word, as a
     stalled server does. MockTransport has no timeouts to test against."""
 
     def __init__(self, parts):
@@ -1727,7 +1732,11 @@ class StallingServer:
         conn, _ = self._sock.accept()
         with conn:
             conn.recv(65536)
-            for delay, data in self.parts:
+            for part in self.parts:
+                if part is NEXT_REQUEST:
+                    conn.recv(65536)
+                    continue
+                delay, data = part
                 time.sleep(delay)
                 conn.sendall(data)
             self.done.wait(10)
@@ -1771,18 +1780,22 @@ def test_first_byte_probe_deadline_holds_when_the_server_stalls(parts):
 
 
 def test_first_byte_probe_leaves_the_connection_as_it_found_it():
-    """The clamp on reads is the probe's alone: a reused connection reads
-    with the client's own timeouts again."""
-    response = (
+    """The clamp on reads is the probe's alone: a request reusing the
+    connection after the probe's deadline reads with the client's own
+    timeouts again."""
+    ranged = (
         b"HTTP/1.1 206 Partial Content\r\n"
         b"Content-Range: bytes 0-0/9\r\n"
         b"Content-Length: 1\r\n\r\nx"
     )
-    with StallingServer([(0, response)]) as server, AnonymousClient() as client:
+    head = b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\n"
+    # The HEAD is answered 0.7s after it's sent, 0.5s after the probe:
+    # past the probe's 1s deadline, within the HEAD's own 1s timeout.
+    parts = [(0, ranged), NEXT_REQUEST, (0.7, head)]
+    with StallingServer(parts) as server, AnonymousClient(timeout=1.0) as client:
         probe = client.first_byte(server.url)
-        [connection] = client._client._transport._pool.connections
-        stream = connection._connection._network_stream
-        assert "read" not in vars(stream)
+        time.sleep(0.5)
+        assert client.head(server.url).status_code == 200
     assert (probe.status_code, probe.content) == (206, b"x")
 
 
