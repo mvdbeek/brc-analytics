@@ -64,10 +64,16 @@ from app.models.assets import (
     run_hash,
 )
 from app.services.asset_galaxy import AnonymousAccessError, GalaxyClient, PublishError
-from app.services.asset_registry import ASSETS_DIR, check_bundle, pinned_tools
+from app.services.asset_registry import (
+    ASSETS_DIR,
+    RegistryError,
+    check_bundle,
+    pinned_tools,
+)
 from app.services.asset_store import (
     BUNDLES_DIR,
     bundle_path,
+    load_manifest,
     manifests_for_recipe,
     recipe_lock_path,
     write_manifest,
@@ -468,6 +474,23 @@ class AssetPublisher:
         )
         if existing:
             raise AlreadyPublished(existing[-1], same_run=False)
+
+    def _refuse_published_invocation(
+        self, producer: Producer, accession: str, recipe: str, invocation_id: str
+    ) -> None:
+        """Refuse a run already published under another bundle id. The run
+        hash covers the base URL as given, so the same Galaxy spelled
+        another way (case, a default port) names the same invocation
+        differently; invocation ids don't collide in practice."""
+        for path in manifests_for_recipe(
+            self.bundles_dir, producer.id, producer.version, accession, recipe
+        ):
+            try:
+                manifest = load_manifest(path)
+            except (RegistryError, OSError):
+                continue
+            if manifest.galaxy.invocation_id == invocation_id:
+                raise AlreadyPublished(path, same_run=True)
 
     @contextmanager
     def _recipe_lock(
@@ -1045,7 +1068,11 @@ class AssetPublisher:
         path = bundle_path(self.bundles_dir, accession, bundle)
         if path.exists():
             raise AlreadyPublished(path, same_run=True)
-        if not force:
+        if force:
+            self._refuse_published_invocation(
+                producer, accession, recipe, invocation_id
+            )
+        else:
             self._refuse_published_recipe(producer, accession, recipe)
 
         outputs = invocation.get("outputs") or {}

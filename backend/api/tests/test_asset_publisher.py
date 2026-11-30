@@ -489,8 +489,8 @@ def bundles_dir(tmp_path):
 CATALOG = frozenset({ACCESSION, OTHER_ACCESSION})
 
 
-def make_publisher(galaxy, bundles_dir, **kwargs) -> AssetPublisher:
-    client = GalaxyClient(GALAXY, KEY, transport=httpx.MockTransport(galaxy.handler))
+def make_publisher(galaxy, bundles_dir, base_url=GALAXY, **kwargs) -> AssetPublisher:
+    client = GalaxyClient(base_url, KEY, transport=httpx.MockTransport(galaxy.handler))
     kwargs.setdefault("assemblies", CATALOG)
     return AssetPublisher(
         client, bundles_dir=bundles_dir, poll_interval=0, sleep=lambda _: None, **kwargs
@@ -1163,6 +1163,22 @@ def test_force_publishes_a_new_bundle_beside(galaxy, producer, inputs, bundles_d
     assert catalog.latest(ACCESSION, producer.id).bundle_id == (
         second.manifest.bundle_id
     )
+
+
+def test_force_never_publishes_a_run_twice_under_another_galaxy_url(
+    galaxy, producer, inputs, bundles_dir
+):
+    """The run hash covers the base URL as given, so the same Galaxy spelled
+    another way gives the same invocation another bundle id. Force still
+    refuses it: it publishes another run of a recipe, never the same one."""
+    first = run_and_publish(make_publisher(galaxy, bundles_dir), producer, inputs)
+    respelled = make_publisher(galaxy, bundles_dir, base_url="https://Galaxy.test")
+    with pytest.raises(AlreadyPublished, match="never published twice") as raised:
+        respelled.publish(
+            producer, ACCESSION, first.manifest.galaxy.invocation_id, force=True
+        )
+    assert raised.value.path == first.path and raised.value.same_run
+    assert written(bundles_dir) == [first.path]
 
 
 def test_a_manifest_written_mid_publish_is_not_replaced(
