@@ -19,7 +19,7 @@ import httpx
 import pytest
 import yaml
 
-from app.models.assets import Producer
+from app.models.assets import Producer, recipe_hash
 from app.services import asset_publisher
 from app.services.asset_catalog import AssetCatalog
 from app.services.asset_galaxy import (
@@ -45,7 +45,7 @@ from app.services.asset_publisher import (
     workflow_tag,
 )
 from app.services.asset_registry import ProducerRegistry, check_bundle
-from app.services.asset_store import load_manifest
+from app.services.asset_store import load_manifest, recipe_lock_path
 from app.services.catalog_data import assembly_fasta_url
 from scripts import publish_assets
 
@@ -1278,10 +1278,10 @@ def test_a_held_lock_is_refused(
 ):
     publisher = make_publisher(galaxy, bundles_dir)
     started = publisher.run(producer, ACCESSION, inputs)
-    invocation = galaxy.invocations[started.invocation_id]
-    digests = publisher._invocation_digests(producer, ACCESSION, invocation)
-    recipe = asset_publisher.recipe_hash(producer.id, producer.version, digests)
-    lock = bundles_dir / ACCESSION / f".read-coverage-v1-{recipe}.lock"
+    recipe = recipe_hash(producer.id, producer.version, started.inputs)
+    lock = recipe_lock_path(
+        bundles_dir, producer.id, producer.version, ACCESSION, recipe
+    )
     lock.parent.mkdir(parents=True)
     lock.write_text("someone else's")
     then = time.time() - age - 1
