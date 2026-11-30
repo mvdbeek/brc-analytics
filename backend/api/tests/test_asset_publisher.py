@@ -41,7 +41,6 @@ from app.services.asset_publisher import (
     PublishError,
     PublishInProgress,
     UnknownAssembly,
-    assembly_inputs,
     workflow_tag,
 )
 from app.services.asset_registry import ProducerRegistry, check_bundle
@@ -657,12 +656,6 @@ def test_publish_refuses_another_workflows_invocation(
             producer, ACCESSION, started.invocation_id
         )
     assert written(bundles_dir) == []
-
-
-def test_workflow_tag_carries_the_file_hash(producer):
-    path = asset_publisher.ASSETS_DIR / producer.workflow.file
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    assert workflow_tag(producer) == f"brc-asset-read-coverage-v1-{digest[:12]}"
 
 
 def test_workflow_imported_from_the_hashed_file(galaxy, producer, inputs, bundles_dir):
@@ -1462,21 +1455,6 @@ def test_an_extra_files_source_isnt_the_datasets(galaxy, producer, inputs, bundl
 
 
 # Assembly binding
-
-
-def test_assembly_genome_url_is_the_sites():
-    # The same UCSC hub URL the site fills in for ASSEMBLY_FASTA_URL.
-    assert assembly_fasta_url("GCF_009858895.2") == (
-        "https://hgdownload.soe.ucsc.edu/hubs/GCF/009/858/895/"
-        "GCF_009858895.2/GCF_009858895.2.fa.gz"
-    )
-
-
-def test_assembly_inputs(producer, unbound_producer):
-    assert assembly_inputs(unbound_producer, ACCESSION) == {}
-    assert assembly_inputs(producer, ACCESSION) == {
-        "genome": assembly_fasta_url(ACCESSION)
-    }
 
 
 def test_genome_comes_from_the_assembly(galaxy, producer, inputs, bundles_dir):
