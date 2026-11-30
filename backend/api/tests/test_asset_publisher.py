@@ -584,6 +584,8 @@ def test_run_invokes_by_label_in_a_named_history(galaxy, producer, inputs, bundl
     assert galaxy.history_names == [f"BRC assets: read-coverage v1 {ACCESSION}"]
     [payload] = galaxy.invoke_payloads
     assert payload["inputs_by"] == "name"
+    # Galaxy then refuses to invoke unless every pinned version is installed.
+    assert payload["require_exact_tool_versions"] is True
     assert set(payload["inputs"]) == {"genome", "reads"}
     assert "preferred_intermediate_object_store_id" not in payload
     assert "preferred_outputs_object_store_id" not in payload

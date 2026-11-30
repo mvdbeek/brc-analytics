@@ -682,6 +682,9 @@ class AssetPublisher:
                 for label, dataset in datasets.items()
             },
             "inputs_by": "name",
+            # Galaxy's default for the API, stated so it can't change under
+            # us: refuse to invoke unless every pinned tool version is there.
+            "require_exact_tool_versions": True,
         }
         if intermediate_object_store_id:
             payload["preferred_intermediate_object_store_id"] = (
@@ -873,9 +876,11 @@ class AssetPublisher:
 
     def _check_tools(self, producer: Producer, invocation_id: str) -> None:
         """Refuse a run whose jobs didn't all run a tool the workflow file
-        pins, at the version it pins. Galaxy can run another installed
-        version of a step's tool when the pinned one isn't there, and
-        neither the workflow's tag nor its version count changes."""
+        pins, at the version it pins. run asks Galaxy for exact versions,
+        but an invocation made without that (from the UI, another client or
+        an older Galaxy) can run another installed version of a step's tool
+        when the pinned one isn't there, and neither the workflow's tag nor
+        its version count changes."""
         path = self.assets_dir / producer.workflow.file
         pinned = pinned_tools(
             yaml.safe_load(_workflow_bytes(producer, self.assets_dir)), path
