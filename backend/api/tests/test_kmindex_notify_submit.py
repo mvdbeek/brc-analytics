@@ -255,6 +255,7 @@ def test_direct_job_writes_notification(notify):
     saves.assert_awaited_once_with(
         address="ana@example.org",
         galaxy_job_id="job1",
+        hold_id=None,
         result_url=BRC,
         tool_request_id=None,
     )
@@ -268,6 +269,7 @@ def test_queued_submit_writes_notification_by_tool_request(notify):
     saves.assert_awaited_once_with(
         address="ana@example.org",
         galaxy_job_id=None,
+        hold_id=None,
         result_url=BRC,
         tool_request_id="aaaaaaaaaaaaaaaa",
     )
@@ -297,6 +299,7 @@ def test_resubmit_once_held_search_has_a_job_names_both_ids(notify):
     assert saves.await_args.kwargs == {
         "address": "ana@example.org",
         "galaxy_job_id": "job7",
+        "hold_id": None,
         "result_url": BRC,
         "tool_request_id": "aaaaaaaaaaaaaaaa",
     }

@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import logging
 import re
+import uuid
 from dataclasses import dataclass
 from typing import Optional
 from urllib.parse import urlsplit
@@ -124,12 +125,13 @@ async def save_notification(
     result_url: str,
     galaxy_job_id: Optional[str] = None,
     tool_request_id: Optional[str] = None,
+    hold_id: Optional[uuid.UUID] = None,
 ) -> None:
     """
-    Record the ask. Never raises: the search is already in Galaxy, and a
-    missing email is better than a failed submit.
+    Record the ask. Never raises: the search is already in Galaxy (or held for
+    it), and a missing email is better than a failed submit.
     """
-    target = galaxy_job_id or tool_request_id
+    target = galaxy_job_id or tool_request_id or hold_id
     # Lazy DB access on purpose: a Depends(get_db_session) would 500 the
     # submit wherever DATABASE_URL is unset.
     try:
@@ -138,6 +140,7 @@ async def save_notification(
                 db,
                 email=address,
                 galaxy_job_id=galaxy_job_id,
+                hold_id=hold_id,
                 result_url=result_url,
                 tool_request_id=tool_request_id,
             )
@@ -160,11 +163,13 @@ class NotificationAsk:
         *,
         galaxy_job_id: Optional[str] = None,
         tool_request_id: Optional[str] = None,
+        hold_id: Optional[uuid.UUID] = None,
     ) -> None:
         """Save it against every id the search is known by so far."""
         await save_notification(
             address=self.address,
             galaxy_job_id=galaxy_job_id,
+            hold_id=hold_id,
             result_url=self.result_url,
             tool_request_id=tool_request_id,
         )
