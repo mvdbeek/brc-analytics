@@ -185,7 +185,12 @@ function pafSummarizer(side: Comparison["side"]): {
     };
     const query = { length: count(1, "query length"), name: columns[0] };
     const target = { length: count(6, "target length"), name: columns[5] };
-    const matching = count(9, "matching bases");
+    // minimap2 also writes secondary alignments (tp:A:S), one more for each
+    // other place a repeat fits. Those bases are already counted where they
+    // fit best, so counting them again could give a pair more matching bases
+    // than its sequences have.
+    const secondary = columns.slice(12).includes("tp:A:S");
+    const matching = secondary ? 0 : count(9, "matching bases");
     const [mine, theirs] =
       side === "assembly" ? [target, query] : [query, target];
     self.set(mine.name, mine.length);

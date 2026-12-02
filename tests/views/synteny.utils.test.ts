@@ -259,6 +259,23 @@ describe("summarizePaf", () => {
       ])
     );
   });
+
+  it("doesn't count a secondary alignment's bases again", () => {
+    // A 20 kb repeat of the query's that fits the target twice, as minimap2
+    // writes it: the better fit primary, the other secondary.
+    const repeat = (start: number, matching: number, type: string): string =>
+      [
+        ...["q1", 30000, 5000, 25000, "+"],
+        ...["t1", 110000, start, start + 20000, matching, 20000, 60],
+        `tp:A:${type}`,
+      ].join("\t");
+    const text = [repeat(30000, 20000, "P"), repeat(80000, 19960, "S")].join(
+      "\n"
+    );
+    const summary = summarizePaf(text, "assembly");
+    expect(summary.matches.get("t1")).toEqual(new Map([["q1", 20000]]));
+    expect(summary.other).toEqual([{ length: 30000, name: "q1" }]);
+  });
 });
 
 describe("summarizePaf's checks", () => {
