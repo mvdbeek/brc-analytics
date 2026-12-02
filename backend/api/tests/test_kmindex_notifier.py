@@ -500,6 +500,9 @@ async def test_loop_runs_both_when_notifications_on(monkeypatch):
     monkeypatch.setattr(
         kmindex_notifier, "send_held_searches", AsyncMock(return_value=0)
     )
+    monkeypatch.setattr(
+        kmindex_notifier, "expire_held_searches", AsyncMock(return_value=0)
+    )
     galaxy = MagicMock()
     galaxy.is_reachable = AsyncMock(return_value=True)
     try:
@@ -694,6 +697,9 @@ async def test_sweep_runs_even_when_sending_is_off(monkeypatch):
     monkeypatch.setattr(kmindex_notifier, "notify_pass", AsyncMock())
     monkeypatch.setattr(
         kmindex_notifier, "send_held_searches", AsyncMock(return_value=0)
+    )
+    monkeypatch.setattr(
+        kmindex_notifier, "expire_held_searches", AsyncMock(return_value=0)
     )
     galaxy = MagicMock()
     galaxy.is_reachable = AsyncMock(return_value=True)
@@ -893,6 +899,24 @@ async def test_a_maintenance_page_does_not_fail_a_held_search(db):
 
 
 @pytest.mark.asyncio
+async def test_a_hold_past_the_watch_limit_is_expired_not_sent(db, monkeypatch):
+    # The sweep that expires it used to run only after the pass had sent it.
+    _settings_env(monkeypatch)
+    monkeypatch.setattr(
+        kmindex_notifier, "book_held_requests", AsyncMock(return_value=0)
+    )
+    monkeypatch.setattr(kmindex_notifier, "notify_pass", AsyncMock(return_value={}))
+    old = await _hold(db, "a", created=datetime.now(timezone.utc) - timedelta(days=8))
+    galaxy = _holding_galaxy()
+    galaxy.is_reachable = AsyncMock(return_value=True)
+
+    await kmindex_notifier.run_once(galaxy)
+
+    galaxy.submit_kmindex_query.assert_not_awaited()
+    assert (await _get_hold(db, old)).status == "expired"
+
+
+@pytest.mark.asyncio
 async def test_a_search_galaxy_refuses_is_failed_and_dropped(db):
     hold_id = await _hold(db, "a")
     galaxy = _holding_galaxy(_refused_error())
@@ -1009,6 +1033,7 @@ async def test_a_pass_with_galaxy_back_sends_holds_first(monkeypatch):
 
         return call
 
+    monkeypatch.setattr(kmindex_notifier, "expire_held_searches", recorder("expire", 0))
     monkeypatch.setattr(kmindex_notifier, "send_held_searches", recorder("send", 0))
     monkeypatch.setattr(kmindex_notifier, "book_held_requests", recorder("book", 0))
     monkeypatch.setattr(kmindex_notifier, "notify_pass", recorder("notify", {}))
@@ -1017,4 +1042,4 @@ async def test_a_pass_with_galaxy_back_sends_holds_first(monkeypatch):
     finally:
         get_settings.cache_clear()
 
-    assert order == ["send", "book", "notify"]
+    assert order == ["expire", "send", "book", "notify"]
